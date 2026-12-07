@@ -328,7 +328,7 @@ function pushUserNoteAndCheckAgreement($purdueId_input, $config) {
             'visitCount' => $visitCount, 'agreementStatus' => $agreementStatus
         ];
         if (session_status() !== PHP_SESSION_ACTIVE) {
-            function_exists('auth_start_session') ? auth_start_session() : session_start();
+            session_start();
         }
         $_SESSION['pending_checkin'] = $logData;
         session_write_close();
@@ -400,7 +400,7 @@ $result = pushUserNoteAndCheckAgreement($purdueId, $config);
 
 if (isset($result['error'])) {
     if (session_status() !== PHP_SESSION_ACTIVE) {
-        function_exists('auth_start_session') ? auth_start_session() : session_start();
+        session_start();
     }
     $_SESSION['error_message'] = $result['error'];
     session_write_close();
@@ -512,10 +512,23 @@ $userGroup = $result['userGroup'];
                 <input type="text" id="purdueid" name="purdueid" value="<?php echo htmlspecialchars($purdueId); ?>" readonly>
             </div>
             <div class="button-group">
-                <input type="submit" name="confirm" value="I Agree">
+                <input type="hidden" name="confirm" value="I Agree">
+                <input type="submit" id="confirm_submit_btn" value="I Agree">
                 <input type="reset" name="cancel" value="Cancel" onclick="window.location='index.php'; return false;">
             </div>
         </div>
     </form>
+    <script>
+        (function () {
+            var form = document.getElementById('confirmation_form');
+            var btn = document.getElementById('confirm_submit_btn');
+            if (form && btn) {
+                form.addEventListener('submit', function () {
+                    btn.disabled = true;
+                    btn.value = 'Submitting...';
+                });
+            }
+        })();
+    </script>
 </body>
 </html>
