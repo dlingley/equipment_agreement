@@ -74,6 +74,8 @@ if (!isset($_SESSION['purdueid'])) {
 }
 
 $purdueId = $_SESSION['purdueid'];
+// Release session file lock before slow Alma API / SMTP network calls
+session_write_close();
 
 /**
  * Sends a confirmation email to the user after agreement is signed
@@ -99,6 +101,7 @@ function sendAgreementEmail($email, $firstName, $lastName) {
         $mail->Host = $config['SMTP_CONFIG']['HOST'];
         $mail->Port = $config['SMTP_CONFIG']['PORT'];
         $mail->SMTPAuth = false;
+        $mail->Timeout = 15;
         $mail->SMTPSecure = false;
         
         $mail->SMTPOptions = array('ssl' => array('verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true));
@@ -187,7 +190,9 @@ function pushUserNoteAndCheckAgreement($purdueId_input, $config) {
         CURLOPT_URL => sprintf("%s%s%s%s", $ALMA_REQ_URL, $purdueId_input, $ALMA_GET_PARAM, $ALMA_API_KEY),
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER => ["Accept: application/xml"],
-        CURLOPT_SSL_VERIFYPEER => false
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT => 20
     ]);
     
     $response = curl_exec($cr);
@@ -322,7 +327,11 @@ function pushUserNoteAndCheckAgreement($purdueId_input, $config) {
             'campusCode' => $campusCode, 'userStatus' => $userStatus,
             'visitCount' => $visitCount, 'agreementStatus' => $agreementStatus
         ];
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            function_exists('auth_start_session') ? auth_start_session() : session_start();
+        }
         $_SESSION['pending_checkin'] = $logData;
+        session_write_close();
         debugLog("Stored pending check-in for usage prompt: " . json_encode($logData));
         return true;
     };
@@ -363,7 +372,9 @@ function pushUserNoteAndCheckAgreement($purdueId_input, $config) {
             CURLOPT_POSTFIELDS => $putDoc->saveXML(),
             CURLOPT_HTTPHEADER => ["Content-Type: application/xml", "Accept: application/xml"],
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_SSL_VERIFYPEER => false
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => 20
         ]);
         $putResponse = curl_exec($cr);
         $put_http_code = curl_getinfo($cr, CURLINFO_HTTP_CODE);
@@ -388,7 +399,11 @@ function pushUserNoteAndCheckAgreement($purdueId_input, $config) {
 $result = pushUserNoteAndCheckAgreement($purdueId, $config);
 
 if (isset($result['error'])) {
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        function_exists('auth_start_session') ? auth_start_session() : session_start();
+    }
     $_SESSION['error_message'] = $result['error'];
+    session_write_close();
     header("Location: index.php");
     exit();
 }
